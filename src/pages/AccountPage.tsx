@@ -743,7 +743,6 @@ export const AccountPage: React.FC<AccountPageProps> = ({
         name: { ar: newTitle.trim(), en: newTitle.trim() },
         email: newMemberEmail.trim(),
         role: 'member',
-        committee: { ar: 'اللجنة الثقافية', en: 'Cultural Committee' },
         gender: 'male',
       });
       showFeedback(isAr ? 'تم اعتماد طلب العضوية بنجاح.' : 'Membership request approved successfully.');
@@ -1562,7 +1561,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm print:hidden">
                     <div className="p-4 rounded-xl erth-glass-subtle"><div className="text-xs text-slate-500 dark:text-sky-100/70">{isAr ? 'الصفة' : 'Role'}</div><div className="font-bold mt-1 text-[#0284c7] dark:text-[#38bdf8]">{activeRole === 'admin' ? (isAr ? 'مدير' : 'Administrator') : activeRole === 'supervisor' ? (isActivityOrganizer ? (isAr ? 'منظم نشاط' : 'Activity Organizer') : (isAr ? 'مسؤول' : 'Staff')) : (isAr ? 'عضو' : 'Member')}</div></div>
                     <div className="p-4 rounded-xl erth-glass-subtle"><div className="text-xs text-slate-500 dark:text-sky-100/70">{isAr ? 'البريد الإلكتروني' : 'Email'}</div><div className="font-bold mt-1 text-[#08203a] dark:text-white break-all">{userEmail || '—'}</div></div>
-                    <div className="p-4 rounded-xl erth-glass-subtle"><div className="text-xs text-slate-500 dark:text-sky-100/70">{isAr ? 'اللجنة' : 'Committee'}</div><div className="font-bold mt-1 text-[#0284c7] dark:text-[#38bdf8]">{isAr ? matchedMember.committee.ar : matchedMember.committee.en}{memberProfile?.committeeRole ? ` · ${memberProfile.committeeRole === 'head' ? (isAr ? 'رئيس اللجنة' : 'Committee Head') : (isAr ? 'عضو لجنة' : 'Committee Member')}` : ''}</div></div>
+                    
                     <div className="p-4 rounded-xl erth-glass-subtle"><div className="text-xs text-slate-500 dark:text-sky-100/70">{isAr ? 'رقم الهاتف' : 'Phone'}</div><div className="font-bold mt-1 text-[#08203a] dark:text-white">{matchedMember.phone || '—'}</div></div>
                   </div>
                 </>
@@ -1609,7 +1608,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({
                   {membershipApplications.map((app) => (
                     <article key={app.id} className="rounded-xl erth-glass-subtle p-4">
                       <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div><h4 className="font-bold text-[#073568] dark:text-white">{app.fullName}</h4><p className="text-xs text-slate-500">{app.email} · {app.phone || '—'} · {app.age || '—'}</p><p className="text-xs text-slate-500 mt-1">{app.committee || '—'} · {new Date(app.createdAt).toLocaleDateString(isAr ? 'ar-DZ' : 'en-GB')}</p></div>
+                        <div><h4 className="font-bold text-[#073568] dark:text-white">{app.fullName}</h4><p className="text-xs text-slate-500">{app.email} · {app.phone || '—'} · {app.age || '—'}</p></div>
                         <span className="text-xs font-bold">{app.status === 'pending' ? (isAr ? 'قيد المراجعة' : 'Pending') : app.status === 'approved' ? (isAr ? 'مقبول' : 'Approved') : (isAr ? 'مرفوض' : 'Rejected')}</span>
                       </div>
                       <p className="text-sm text-slate-600 dark:text-sky-100/80 mt-3 whitespace-pre-wrap">{app.motivation}</p>
