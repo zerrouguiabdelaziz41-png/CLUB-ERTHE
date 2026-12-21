@@ -6,7 +6,7 @@ Scope: read-only inspection of the current application source. This report is no
 
 ## 1. RPC contracts observed at call sites
 
-The following argument names are passed by the current frontend. Return descriptions are limited to what the frontend actually consumes; database return types still need confirmation from authoritative SQL definitions or a reviewed design.
+The following argument names are passed by the current frontend. The current source contains 17 distinct RPC names (including the public verification RPC below). Return descriptions are limited to what the frontend actually consumes; database return types still need confirmation from authoritative SQL definitions or a reviewed design.
 
 | RPC | Arguments | Observed frontend return use |
 |---|---|---|
@@ -25,9 +25,17 @@ The following argument names are passed by the current frontend. Return descript
 | `cancel_activity_registration` | `p_activity_id` | Data not consumed; error is checked. |
 | `admin_list_membership_cards` | none | Array of rows: `profile_id`, `full_name`, `membership_number`, `membership_status`, `token_issued_at`, `token_expires_at`, `token_revoked_at`, `last_action_at`, `last_note`. |
 | `get_my_membership_card_token` | none | Scalar string token; frontend builds `/verify-membership?token=...`. |
+| `verify_membership_card` | `p_token` | JSON/object consumed as `valid`, optional `name`, `membership_number`, `status`, `issued_at`, `expires_at`, `message`. Public verification page only displays name, membership number, issue date and expiry when `valid` is true. |
 | `admin_revoke_membership_card_token` | `p_profile_id`, `p_note` | Call exists in AccountPage; returned data is not used and errors are checked. |
 
-## 2. Additional table-level contract details
+## 2. Membership-card verification details
+
+- The public route `/verify-membership?token=...` calls `verify_membership_card(p_token)` without requiring the member to sign in.
+- The frontend expects a result object with `valid` and optional `name`, `membership_number`, `status`, `issued_at`, `expires_at`, and `message`. The UI exposes only the name, membership number, issue date, and expiry for a valid result.
+- The admin registry consumes issued/expiry/revocation timestamps and last-action notes. Revocation accepts `p_profile_id` and `p_note`.
+- The token must be high-entropy, non-guessable, revocable, expiry-checked, and stored in a way that does not expose the raw token to the admin listing. Public verification must return only the minimum display fields and must not reveal private profile data.
+
+## 3. Additional table-level contract details
 
 ### Authentication and profiles
 - The client uses Supabase Auth: `signUp`, `signInWithPassword`, `getSession`, `getUser`, `onAuthStateChange`, `signOut`, and `updateUser({ email })`.
@@ -69,7 +77,7 @@ The following argument names are passed by the current frontend. Return descript
 - Accepted MIME types: `image/jpeg`, `image/png`, `image/webp`; maximum file size checked by frontend: 5 MiB; uploads use `upsert: false`, `cacheControl: 3600`.
 - Storage policies must enforce ownership of the first path segment and must separately define public read behavior consistent with public URLs. The frontend checks alone are not a security boundary.
 
-## 3. Security and implementation implications
+## 4. Security and implementation implications
 
 1. RLS is essential on every exposed public table. The notifications query relies on RLS to prevent cross-account disclosure.
 2. The frontend checks permissions before many writes, but these checks are not authoritative. RLS and RPC authorization must independently enforce the permission model.
@@ -79,7 +87,7 @@ The following argument names are passed by the current frontend. Return descript
 6. Profile, request, registration, and membership-card token lifecycle rules need explicit constraints and transaction-safe RPC logic.
 7. `events.select('*')` and the exact database types/nullability are not fully established by this report.
 
-## 4. Remaining work before a migration can be authored safely
+## 5. Remaining work before a migration can be authored safely
 
 - Inspect all event and membership-card verification paths and establish complete return/column contracts.
 - Establish exact data types, nullability, defaults, unique constraints, foreign keys, delete behavior, and indexes.
@@ -89,7 +97,7 @@ The following argument names are passed by the current frontend. Return descript
 - Validate all 16 RPC signatures, return types, authorization checks, and transaction semantics against one reviewed schema.
 - Only then author versioned migrations and test them on STAGING. Production remains out of scope until a separate explicit deployment approval.
 
-## 5. Staging check (read-only)
+## 6. Staging check (read-only)
 
 On 2026-12-21, the linked `CLUB-ERTHE-STAGING` project was checked again:
 - `public` tables returned: none.
