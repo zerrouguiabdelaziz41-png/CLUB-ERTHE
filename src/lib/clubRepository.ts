@@ -2,7 +2,7 @@ import { supabase } from './supabase';
 import { isValidEmailAddress } from './validation';
 import type {
   ClubActivity, ClubEvent, ClubMemberRecord, ContactSubmission,
-  EnrollmentRequest, NewsArticle, RequestStatus, ActivityCategoryId, MembershipApplication, OrganizerApplication, AdminContactSubmission, ClubResponsibility, ResponsibilityAssignment, ClubCommittee, CommitteeMemberAssignment, CommitteeApplication, ActivityCertificateData, PendingActivityReview, PendingNewsReview, UserEventRegistration, EventEnrollmentRequest, HomepageSettings, AboutPageSettings, ContactPageSettings, SocialLinksSettings,
+  EnrollmentRequest, NewsArticle, RequestStatus, ActivityCategoryId, MembershipApplication, OrganizerApplication, AdminContactSubmission, ClubResponsibility, ResponsibilityAssignment, ActivityCertificateData, PendingActivityReview, PendingNewsReview, UserEventRegistration, EventEnrollmentRequest, HomepageSettings, AboutPageSettings, ContactPageSettings, SocialLinksSettings,
 } from '../types';
 
 export const DEFAULT_HOMEPAGE_SETTINGS: HomepageSettings = {
@@ -370,7 +370,7 @@ export const clubRepository = {
     const canReviewActivities = currentPermissions.includes('manage_activities') || currentPermissions.includes('review_activities');
     const canReviewNews = currentPermissions.includes('manage_content') || currentPermissions.includes('review_content');
     const canReviewOrganizers = currentPermissions.includes('manage_governance');
-    const [registrationResult, eventRegistrationResult, profileResult, membershipResult, applicationResult, contactResult, eventResult, responsibilityResult, assignmentResult, committeeResult, committeeMemberResult, committeeApplicationResult, pendingActivityResult, pendingNewsResult, organizerApplicationResult, managedActivityResult] = await Promise.all([
+    const [registrationResult, eventRegistrationResult, profileResult, membershipResult, applicationResult, contactResult, eventResult, responsibilityResult, assignmentResult, pendingActivityResult, pendingNewsResult, organizerApplicationResult, managedActivityResult] = await Promise.all([
       supabase.from('activity_registrations')
         .select('id,activity_id,profile_id,status,registered_at,applicant_name,applicant_phone,applicant_age,applicant_gender,applicant_email,education_stage,interests,notes,activities(title),profiles(full_name,phone,avatar_url)')
         .neq('status', 'cancelled')
@@ -395,9 +395,6 @@ export const clubRepository = {
       supabase.from('events').select('*').order('starts_at', { ascending: true }),
       supabase.from('responsibilities').select('id,code,name,description,permissions,is_active').eq('is_active', true).order('name'),
       supabase.from('profile_responsibilities').select('id,profile_id,responsibility_id,assigned_at,ends_at,profiles:profiles!profile_responsibilities_profile_id_fkey(full_name,membership_status),responsibilities(id,code,name,permissions,is_active)').order('assigned_at', { ascending: false }),
-      supabase.from('committees').select('id,name,description,is_active').order('created_at', { ascending: true }),
-      supabase.from('committee_members').select('id,committee_id,profile_id,committee_role,joined_at,committees(name),profiles(full_name,phone,avatar_url)').is('left_at', null).order('joined_at', { ascending: false }),
-      canReviewOrganizers ? supabase.from('committee_applications').select('id,committee_id,profile_id,motivation,status,admin_notes,created_at,profiles:profiles!committee_applications_profile_id_fkey(full_name),committees(name)').order('created_at', { ascending: false }) : Promise.resolve({ data: [], error: null }),
       canReviewActivities ? supabase.from('activities').select('id,title,description,location,starts_at,ends_at,cover_image_url,status,created_by,created_at,updated_at,category,capacity,age_group,supervisor_name,supervisor_id,content_type').eq('status', 'pending').order('created_at', { ascending: false }) : Promise.resolve({ data: [], error: null }),
       canReviewNews ? supabase.from('news').select('id,title,excerpt,content,cover_image_url,status,created_by,published_at,created_at,updated_at,category,location,news_date').eq('status', 'pending').order('created_at', { ascending: false }) : Promise.resolve({ data: [], error: null }),
       canReviewOrganizers ? supabase.from('organizer_requests').select('id,profile_id,motivation,status,created_at,profiles:profiles!organizer_requests_profile_id_fkey(full_name,phone)').order('created_at', { ascending: false }) : Promise.resolve({ data: [], error: null }),
@@ -416,9 +413,6 @@ export const clubRepository = {
     fail(eventResult.error);
     fail(responsibilityResult.error);
     fail(assignmentResult.error);
-    fail(committeeResult.error);
-    fail(committeeMemberResult.error);
-    if (canReviewOrganizers) fail(committeeApplicationResult.error);
     if (canReviewActivities) fail(pendingActivityResult.error);
     if (canReviewActivities || currentPermissions.includes('submit_activity')) fail(managedActivityResult.error);
     if (canReviewNews) fail(pendingNewsResult.error);
@@ -444,7 +438,6 @@ export const clubRepository = {
         name: bilingual(row.full_name),
         email,
         role: activeOrganizerIds.has(row.id) ? 'supervisor' : 'member',
-        committee: bilingual(relationOne((committeeMemberResult.data ?? []).find((assignment: any) => assignment.profile_id === row.id)?.committees)?.name || application?.applicant_committee || 'لم تُسند لجنة بعد'),
         joinedDate: dateOnly(row.created_at),
         membershipNumber: row.membership_number || undefined,
         status: row.membership_status === 'suspended' ? 'suspended' : 'active',
@@ -459,7 +452,7 @@ export const clubRepository = {
       id: row.id, profileId: row.profile_id, fullName: row.profiles?.full_name || 'عضو جديد',
       email: row.applicant_email || '', phone: row.applicant_phone || undefined,
       age: row.applicant_age || undefined, gender: row.applicant_gender || undefined,
-      committee: row.applicant_committee || undefined, motivation: row.motivation || '',
+      motivation: row.motivation || '',
       status: row.status, createdAt: row.created_at,
     }));
     const organizerApplications: OrganizerApplication[] = (organizerApplicationResult.data ?? []).map((row: any) => ({
@@ -481,24 +474,10 @@ export const clubRepository = {
       responsibilityCode: row.responsibilities?.code || '', permissions: row.responsibilities?.permissions || [],
       assignedAt: row.assigned_at, endsAt: row.ends_at || undefined, responsibilityIsActive: row.responsibilities?.is_active !== false, membershipStatus: row.profiles?.membership_status || undefined,
     }));
-    const committeeMembers: CommitteeMemberAssignment[] = (committeeMemberResult.data ?? []).map((row: any) => ({
-      id: row.id, committeeId: row.committee_id, committeeName: relationOne(row.committees)?.name || 'لجنة غير معروفة',
-      profileId: row.profile_id, profileName: row.profiles?.full_name || 'حساب غير مكتمل',
-      role: row.committee_role, joinedAt: row.joined_at,
-    }));
-    const committees: ClubCommittee[] = (committeeResult.data ?? []).map((row: any) => ({
-      id: row.id, name: row.name, description: row.description || undefined, isActive: Boolean(row.is_active),
-      activeMemberCount: committeeMembers.filter((item) => item.committeeId === row.id).length,
-    }));
-    const committeeApplications: CommitteeApplication[] = (committeeApplicationResult.data ?? []).map((row: any) => ({
-      id: row.id, committeeId: row.committee_id, committeeName: relationOne(row.committees)?.name || 'لجنة غير معروفة',
-      profileId: row.profile_id, fullName: row.profiles?.full_name || 'عضو النادي',
-      motivation: row.motivation, status: row.status, adminNotes: row.admin_notes || undefined, createdAt: row.created_at,
-    }));
     return {
       requests: (registrationResult.data ?? []).map(mapActivityRegistration),
       eventRequests: (eventRegistrationResult.data ?? []).map(mapEventRegistration),
-      members, applications, organizerApplications, committeeApplications, contacts, responsibilities, responsibilityAssignments, committees, committeeMembers,
+      members, applications, organizerApplications, contacts, responsibilities, responsibilityAssignments,
       events: (eventResult.data ?? []).map((row: any) => mapEvent(row)),
       managedActivities: (managedActivityResult.data ?? []).map((row: any) => mapActivity(row)),
       pendingActivities: (pendingActivityResult.error ? [] : pendingActivityResult.data ?? []).map((row: any): PendingActivityReview => ({ id: row.id, activity: mapActivity(row), createdAt: row.created_at })),
@@ -507,21 +486,14 @@ export const clubRepository = {
   },
 
   async loadGovernance() {
-    const [responsibilityResult, assignmentResult, committeeResult, committeeMemberResult] = await Promise.all([
+    const [responsibilityResult, assignmentResult] = await Promise.all([
       supabase.from('responsibilities').select('id,code,name,description,permissions,is_active').eq('is_active', true).order('name'),
       supabase.from('profile_responsibilities')
         .select('id,profile_id,responsibility_id,assigned_at,ends_at,profiles:profiles!profile_responsibilities_profile_id_fkey(full_name,membership_status),responsibilities(id,code,name,permissions,is_active)')
         .order('assigned_at', { ascending: false }),
-      supabase.from('committees').select('id,name,description,is_active').order('created_at', { ascending: true }),
-      supabase.from('committee_members')
-        .select('id,committee_id,profile_id,committee_role,joined_at,committees(name),profiles(full_name,phone,avatar_url)')
-        .is('left_at', null).order('joined_at', { ascending: false }),
     ]);
     fail(responsibilityResult.error);
     fail(assignmentResult.error);
-    fail(committeeResult.error);
-    fail(committeeMemberResult.error);
-
     const responsibilities: ClubResponsibility[] = (responsibilityResult.data ?? []).map((row: any) => ({
       id: row.id, code: row.code, name: row.name, description: row.description || undefined,
       permissions: row.permissions || [], isActive: Boolean(row.is_active),
@@ -532,133 +504,7 @@ export const clubRepository = {
       responsibilityCode: row.responsibilities?.code || '', permissions: row.responsibilities?.permissions || [],
       assignedAt: row.assigned_at, endsAt: row.ends_at || undefined, responsibilityIsActive: row.responsibilities?.is_active !== false, membershipStatus: row.profiles?.membership_status || undefined,
     }));
-    const committeeMembers: CommitteeMemberAssignment[] = (committeeMemberResult.data ?? []).map((row: any) => ({
-      id: row.id, committeeId: row.committee_id, committeeName: relationOne(row.committees)?.name || 'لجنة غير معروفة',
-      profileId: row.profile_id, profileName: row.profiles?.full_name || 'حساب غير مكتمل',
-      role: row.committee_role, joinedAt: row.joined_at,
-    }));
-    const committees: ClubCommittee[] = (committeeResult.data ?? []).map((row: any) => ({
-      id: row.id, name: row.name, description: row.description || undefined, isActive: Boolean(row.is_active),
-      activeMemberCount: committeeMembers.filter((item) => item.committeeId === row.id).length,
-    }));
-    return { responsibilities, responsibilityAssignments, committees, committeeMembers };
-  },
-
-  async loadAvailableCommittees(): Promise<ClubCommittee[]> {
-    const { data, error } = await supabase.from('committees').select('id,name,description,is_active').eq('is_active', true).order('name');
-    fail(error);
-    return (data ?? []).map((row: any) => ({ id: row.id, name: row.name, description: row.description || undefined, isActive: true, activeMemberCount: 0 }));
-  },
-
-  async loadMyCommitteeApplications(): Promise<CommitteeApplication[]> {
-    const userId = await getCurrentUserId();
-    const { data, error } = await supabase.from('committee_applications')
-      .select('id,committee_id,profile_id,motivation,status,admin_notes,created_at,committees(name),profiles:profiles!committee_applications_profile_id_fkey(full_name)')
-      .eq('profile_id', userId).order('created_at', { ascending: false });
-    fail(error);
-    return (data ?? []).map((row: any) => ({
-      id: row.id, committeeId: row.committee_id, committeeName: relationOne(row.committees)?.name || 'لجنة غير معروفة',
-      profileId: row.profile_id, fullName: row.profiles?.full_name || '', motivation: row.motivation,
-      status: row.status, adminNotes: row.admin_notes || undefined, createdAt: row.created_at,
-    }));
-  },
-
-  async loadMyCommitteeMemberships(): Promise<string[]> {
-    const userId = await getCurrentUserId();
-    const { data, error } = await supabase.from('committee_members').select('committee_id')
-      .eq('profile_id', userId).is('left_at', null);
-    fail(error);
-    return [...new Set<string>((data ?? []).map((row: any) => String(row.committee_id)))];
-  },
-
-  async requestCommitteeMembership(committeeId: string, motivation: string): Promise<void> {
-    const clean = motivation.trim();
-    if (clean.length < 20 || clean.length > 2000) throw new Error('يجب أن تتراوح دوافع طلب اللجنة بين 20 و2000 حرف.');
-    const { error } = await supabase.rpc('request_committee_membership', { p_committee_id: committeeId, p_motivation: clean });
-    fail(error);
-  },
-
-  async reviewCommitteeApplication(id: string, status: 'approved' | 'rejected', adminNotes = ''): Promise<void> {
-    const { error } = await supabase.rpc('review_committee_application', { p_request_id: id, p_status: status, p_admin_notes: adminNotes.trim() || null });
-    fail(error);
-  },
-
-  async loadMyRegistrations() {
-    const userId = await getCurrentUserId();
-    const [activities, events] = await Promise.all([
-      supabase.from('activity_registrations')
-        .select('id,activity_id,profile_id,status,registered_at,applicant_name,applicant_phone,applicant_age,applicant_gender,applicant_email,education_stage,interests,notes,activities(title),profiles(full_name,phone,avatar_url)')
-        .eq('profile_id', userId)
-        .neq('status', 'cancelled')
-        .order('registered_at', { ascending: false }),
-      supabase.from('event_registrations')
-        .select('id,event_id,status,registered_at,events(title)')
-        .eq('profile_id', userId)
-        .in('status', ['pending', 'registered', 'attended', 'rejected'])
-        .order('registered_at', { ascending: false }),
-    ]);
-    fail(activities.error); fail(events.error);
-    return {
-      activityIds: [...new Set((activities.data ?? []).filter((row: any) => ['pending', 'waitlisted', 'registered', 'attended'].includes(row.status)).map((row: any) => row.activity_id))] as string[],
-      eventIds: [...new Set((events.data ?? []).filter((row: any) => ['pending', 'registered', 'attended'].includes(row.status)).map((row: any) => row.event_id))] as string[],
-      eventRegistrations: (events.data ?? []).map((row: any): UserEventRegistration => ({
-        id: row.id, eventId: row.event_id, eventTitle: bilingual(row.events?.title || 'فعالية النادي'),
-        registeredAt: row.registered_at, status: row.status,
-      })),
-      requests: (activities.data ?? []).map(mapActivityRegistration),
-    };
-  },
-
-  async createCommittee(name: string, description: string) {
-    const userId = await getCurrentUserId();
-    const { data, error } = await supabase.from('committees')
-      .insert({ name: name.trim(), description: description.trim() || null, created_by: userId, is_active: true })
-      .select('id').single();
-    fail(error);
-    if (!data) throw new Error('تعذر إنشاء اللجنة أو لم تُرجع قاعدة البيانات معرّفها.');
-    return data.id as string;
-  },
-
-  async updateCommittee(id: string, values: { name: string; description: string; isActive: boolean }) {
-    const { data, error } = await supabase.from('committees').update({
-      name: values.name.trim(), description: values.description.trim() || null, is_active: values.isActive,
-    }).eq('id', id).select('id').maybeSingle();
-    fail(error);
-    if (!data) throw new Error('لم يتم تحديث اللجنة. ربما لم تعد موجودة أو لا تملك صلاحية تعديلها.');
-  },
-
-  async addCommitteeMember(committeeId: string, profileId: string, role: string) {
-    // Fail early with a useful message; the database trigger repeats these checks
-    // atomically so direct API calls cannot bypass the membership/committee rules.
-    const [{ data: target, error: targetError }, { data: committee, error: committeeError }] = await Promise.all([
-      supabase.from('profiles').select('membership_status').eq('id', profileId).maybeSingle(),
-      supabase.from('committees').select('is_active').eq('id', committeeId).maybeSingle(),
-    ]);
-    fail(targetError); fail(committeeError);
-    if (!target || target.membership_status !== 'approved') {
-      throw new Error('يجب أن تكون عضوية الحساب معتمدة قبل إضافته إلى لجنة.');
-    }
-    if (!committee || !committee.is_active) {
-      throw new Error('لا يمكن إضافة أعضاء إلى لجنة غير موجودة أو غير نشطة.');
-    }
-    // Database CHECK constraint accepts only canonical values: head/member.
-    // Normalize at the repository boundary to protect inserts from localized UI labels.
-    const committeeRole = role === 'head' ? 'head' : 'member';
-    const { data: existing, error: existingError } = await supabase.from('committee_members')
-      .select('id').eq('committee_id', committeeId).eq('profile_id', profileId).is('left_at', null).maybeSingle();
-    fail(existingError);
-    if (existing) throw new Error('هذا العضو منضم إلى اللجنة بالفعل.');
-    const { error } = await supabase.from('committee_members').insert({
-      committee_id: committeeId, profile_id: profileId, committee_role: committeeRole,
-    });
-    fail(error);
-  },
-
-  async removeCommitteeMember(assignmentId: string) {
-    const { data, error } = await supabase.from('committee_members').update({ left_at: new Date().toISOString() })
-      .eq('id', assignmentId).is('left_at', null).select('id').maybeSingle();
-    fail(error);
-    if (!data) throw new Error('تعذر إنهاء عضوية اللجنة؛ ربما أُنهيت مسبقاً أو لا تملك الصلاحية.');
+    return { responsibilities, responsibilityAssignments };
   },
 
   async assignResponsibility(profileId: string, responsibilityId: string) {
