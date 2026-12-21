@@ -22,7 +22,7 @@ Therefore, participant count consistency is not implemented by this trigger file
 ## Verified static inventory
 - `03_security_helpers.sql`: 8 helper function definitions; all are SECURITY DEFINER; no explicit GRANT/REVOKE statements are present in this file.
 - `04_rls_policies.sql`: 38 policies across the expected 17 tables; all 38 are FOR SELECT. No INSERT, UPDATE, or DELETE policies are defined.
-- `05_business_functions.sql`: 8 RPC function definitions; SECURITY DEFINER appears in the function bodies; no explicit GRANT/REVOKE statements are present in this file.
+- `05_business_functions.sql`: 9 RPC function definitions; SECURITY DEFINER appears in the function bodies; no explicit GRANT/REVOKE statements are present in this file.
 - `06_triggers.sql`: one trigger function definition and one trigger-creation block (the updated_at triggers are created dynamically).
 - `07_storage_policies.sql`: creates no Storage bucket or `storage.objects` policy; it is a design draft only.
 - `08_security_tests.sql` and `09_final_audit.sql`: read-only catalog/inventory queries and manual acceptance guidance.
