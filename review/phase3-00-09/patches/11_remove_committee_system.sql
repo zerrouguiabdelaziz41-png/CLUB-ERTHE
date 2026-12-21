@@ -8,13 +8,14 @@ begin;
 -- Remove committee-only workflow RPCs and trigger functions.
 drop function if exists public.request_committee_membership(uuid, text);
 drop function if exists public.review_committee_application(uuid, text, text);
-drop function if exists private.notify_managers_of_committee_application();
-drop function if exists private.validate_committee_member_assignment_target();
-
 -- Remove committee application and membership data before their parent table.
 drop table if exists public.committee_applications;
 drop table if exists public.committee_members;
 drop table if exists public.committees;
+
+-- Dropping the tables removes their triggers; trigger functions can now be dropped.
+drop function if exists private.notify_managers_of_committee_application();
+drop function if exists private.validate_committee_member_assignment_target();
 
 -- Keep the auth signup trigger compatible after removing applicant_committee.
 -- Preserve general profile interests, age, bio and membership motivation.
