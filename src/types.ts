@@ -214,7 +214,6 @@ export interface ClubMemberRecord {
   name: BilingualText;
   email: string;
   role: AccountRole;
-  committee: BilingualText;
   joinedDate: string;
   membershipNumber?: string;
   status: 'active' | 'inactive' | 'suspended';
@@ -243,7 +242,6 @@ export interface MembershipApplication {
   phone?: string;
   age?: string;
   gender?: string;
-  committee?: string;
   motivation: string;
   status: 'pending' | 'approved' | 'rejected';
   createdAt: string;
@@ -286,36 +284,6 @@ export interface ResponsibilityAssignment {
   membershipStatus?: 'approved' | 'suspended';
 }
 
-
-export interface ClubCommittee {
-  id: string;
-  name: string;
-  description?: string;
-  isActive: boolean;
-  activeMemberCount: number;
-}
-
-export interface CommitteeApplication {
-  id: string;
-  committeeId: string;
-  committeeName: string;
-  profileId: string;
-  fullName: string;
-  motivation: string;
-  status: 'pending' | 'approved' | 'rejected';
-  adminNotes?: string;
-  createdAt: string;
-}
-
-export interface CommitteeMemberAssignment {
-  id: string;
-  committeeId: string;
-  committeeName: string;
-  profileId: string;
-  profileName: string;
-  role: string;
-  joinedAt: string;
-}
 
 export interface HomepageSettings {
   hero_title: { ar: string; en: string };
