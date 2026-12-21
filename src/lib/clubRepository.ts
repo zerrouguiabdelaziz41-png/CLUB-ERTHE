@@ -869,7 +869,6 @@ export const clubRepository = {
       name: bilingual(profile.full_name),
       email: request.applicant_email || draft.email,
       role: 'member' as const,
-      committee: bilingual(draft.committee.ar),
       joinedDate: dateOnly(profile.created_at),
       status: 'active' as const,
       gender: draft.gender,
@@ -952,7 +951,6 @@ export const clubRepository = {
       full_name: draft.name.ar,
       phone: draft.phone || null,
       bio: draft.bio || null,
-      interests: draft.committee.ar ? [draft.committee.ar] : [],
       ...(avatarUrl ? { avatar_url: avatarUrl } : {}),
     }).eq('id', userId);
     fail(profileError);
@@ -964,7 +962,6 @@ export const clubRepository = {
       applicant_phone: draft.phone || null,
       applicant_age: draft.age || null,
       applicant_gender: draft.gender,
-      applicant_committee: draft.committee.ar,
       applicant_bio: draft.bio || null,
       status: 'pending',
     });
