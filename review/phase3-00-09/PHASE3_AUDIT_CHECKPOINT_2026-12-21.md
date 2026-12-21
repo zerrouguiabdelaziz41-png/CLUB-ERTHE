@@ -1,37 +1,48 @@
-# Phase 3 (SQL 00–09) — Incremental audit checkpoint
+# Phase 3 (SQL 00–09) — Audit checkpoint (corrected)
 
 Date: 2026-12-21
 Repository: `zerrouguiabdelaziz41-png/CLUB-ERTHE`
 Branch: `main`
 
-## Scope inspected
-The uploaded `Erth_Club_corrected_phase3_00_09.zip` was inspected as a review source. It contains SQL files 00–09 and `REVIEW_REPORT_FULL.md`.
+## Source inspected
+The uploaded `Erth_Club_corrected_phase3_00_09.zip` was reopened and the actual SQL source files were inspected. It contains SQL files 00–09 and `REVIEW_REPORT_FULL.md`.
 
-## Confirmed correction to the supplied review report
-The report's section saying that file 06 only installs updated_at triggers is stale/inaccurate for this ZIP. The actual `06_triggers.sql` also defines `public.erth_sync_activity_participant_count()` and installs `trg_activity_participants_count` on `public.activity_participants`. It applies atomic counter deltas for INSERT, DELETE, status changes, and activity_id changes. The report later describes this addition correctly, so the earlier statement must be reconciled in the next report revision.
+## Correction to the previous checkpoint
+The previous checkpoint incorrectly stated that `06_triggers.sql` defines `public.erth_sync_activity_participant_count()` and installs `trg_activity_participants_count`. That statement was wrong and is withdrawn.
 
-## Current verified inventory
-- `03_security_helpers.sql`: 8 function definitions.
-- `04_rls_policies.sql`: 38 policy definitions.
-- `05_business_functions.sql`: 9 function definitions.
-- `06_triggers.sql`: 2 function definitions and 2 trigger definitions (one updated_at trigger installer block plus the participant counter trigger; updated_at triggers are created dynamically).
-- `07_storage_policies.sql`: intentionally creates no Storage bucket or object policy.
-- `08_security_tests.sql` and `09_final_audit.sql`: catalog/read-only review scripts.
+The actual `06_triggers.sql` in the uploaded ZIP:
+- Defines only `public.erth_set_updated_at()`.
+- Dynamically attaches that trigger to a whitelist of tables when an `updated_at` column exists.
+- Revokes client execution on the trigger function.
+- Does NOT define a participant-count synchronization function or trigger.
+- Explicitly says business triggers are deferred pending confirmed schema and RPC contracts.
 
-## Blocking items still not safe to guess
-1. Storage bucket identifiers, object path convention, ownership rules, and upload flows are not specified. No Storage policies are added until these are confirmed.
-2. The SQL privilege matrix (table/column/function GRANT and REVOKE) must be designed against the actual application access patterns. RLS policies alone do not grant SQL privileges.
-3. Sensitive profile fields need an explicit read contract before column grants, views, or RPCs are designed.
-4. Missing business workflows/RPCs listed in the supplied review report need their application contracts and expected state transitions.
-5. The preflight file contains expected Supabase project reference `tsuqevlgkbvheenauplv`; this must be confirmed against the intended Supabase project before any execution.
-6. Existing rows must be audited before validating the NOT VALID report constraints in file 02.
+Therefore, participant count consistency is not implemented by this trigger file and must not be assumed.
+
+## Verified static inventory
+- `03_security_helpers.sql`: 8 helper function definitions; all are SECURITY DEFINER; no explicit GRANT/REVOKE statements are present in this file.
+- `04_rls_policies.sql`: 38 policies across the expected 17 tables; all 38 are FOR SELECT. No INSERT, UPDATE, or DELETE policies are defined.
+- `05_business_functions.sql`: 8 RPC function definitions; SECURITY DEFINER appears in the function bodies; no explicit GRANT/REVOKE statements are present in this file.
+- `06_triggers.sql`: one trigger function definition and one trigger-creation block (the updated_at triggers are created dynamically).
+- `07_storage_policies.sql`: creates no Storage bucket or `storage.objects` policy; it is a design draft only.
+- `08_security_tests.sql` and `09_final_audit.sql`: read-only catalog/inventory queries and manual acceptance guidance.
+
+## Confirmed blockers
+1. No explicit EXECUTE privilege matrix is supplied for the SECURITY DEFINER helpers and RPCs.
+2. The 38 SELECT policies do not provide write access. All write workflows therefore depend on correctly granted and validated RPCs; the current source does not define the full application RPC catalogue.
+3. Storage bucket names, object path conventions, ownership rules, and upload flows are not confirmed. Storage policies must not be guessed.
+4. Sensitive profile fields need an explicit read contract before column grants, views, or RPCs are designed.
+5. The preflight file contains expected Supabase project reference `tsuqevlgkbvheenauplv`; confirm it against the intended project before any execution.
+6. Existing rows must be audited before validating any NOT VALID constraints in file 02.
+7. Participant-count consistency and other business triggers remain unimplemented in this trigger file and need an approved design.
 
 ## Safety status
-Static inspection only. No SQL was executed against Supabase or PostgreSQL. No live data, JWT role sessions, concurrency behavior, or Storage access was tested. This checkpoint is documentation, not a production migration and not an approval to execute the SQL bundle.
+Static source inspection only. No SQL was executed against Supabase or PostgreSQL. No live data, JWT role sessions, concurrency behavior, or Storage access was tested. This checkpoint is not a production migration and is not approval to execute the SQL bundle.
 
 ## Next implementation sequence
-1. Reconcile the stale statements in `REVIEW_REPORT_FULL.md` and add a repeatable static consistency check.
-2. Map every table to its RLS policy coverage and effective SQL grants.
-3. Identify function-by-function execute privileges and SECURITY DEFINER configuration.
-4. Implement only those additional triggers/RPCs whose schema and application contracts are fully specified.
-5. Complete Storage only after the real bucket/path contract is supplied or verified from the application repository.
+1. Define the RPC and role privilege matrix from the actual app workflows.
+2. Add explicit, least-privilege EXECUTE grants/revokes after validating each function signature and caller role.
+3. Define safe read interfaces for sensitive profile data.
+4. Implement business triggers only after matching them to the final schema and RPC transaction model.
+5. Complete Storage only after verifying the actual app's bucket and object-path contract.
+6. Add repeatable static checks and staging JWT tests before any production approval.
