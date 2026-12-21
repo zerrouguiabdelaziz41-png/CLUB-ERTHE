@@ -163,7 +163,7 @@ export default function App() {
     setUserEmail(user.email ?? '');
     setIsAuthenticated(true);
     if (codes.includes('club_director')) setActiveRole('admin');
-    else if (codes.includes('admin_member') || codes.includes('activity_organizer')) setActiveRole('supervisor');
+    else if (codes.includes('admin_member') || codes.includes('activity_organizer') || activePermissions.includes('manage_governance')) setActiveRole('supervisor');
     else setActiveRole('member');
   }, []);
 
