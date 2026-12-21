@@ -44,7 +44,7 @@ Nested PostgREST relations observed include:
 - `profiles(full_name, phone, avatar_url)`
 - `committees(name)`
 
-The exact FK names and all column constraints must be verified from the deployed schema before migration authoring.
+The exact FK names and all column constraints must be verified from the deployed schema before migration authoring. Public contact creation inserts `id`, `profile_id`, `name`, `email`, `subject`, `message`, and `created_at`; organizer application creation inserts `profile_id`, `motivation`, and `status`.
 
 ## RPC functions called by the application
 
@@ -54,13 +54,13 @@ The exact FK names and all column constraints must be verified from the deployed
 | `get_my_news_submissions` | no arguments observed |
 | `request_committee_membership` | `p_committee_id`, `p_motivation` |
 | `review_committee_application` | `p_request_id`, `p_status`, `p_admin_notes` |
-| `register_guest_for_activity` | called with a guest-registration payload; exact keys must be read from the source block before changing signature |
+| `register_guest_for_activity` | `p_activity_id`, `p_full_name`, `p_phone`, `p_email`, `p_age`, `p_gender`, `p_education_stage`, `p_interests`, `p_notes` |
 | `register_for_activity` | `p_activity_id`, `p_applicant_age`, `p_applicant_gender`, `p_applicant_email`, `p_education_stage`, `p_interests`, `p_notes` |
 | `issue_activity_certificate` | `p_registration_id` |
 | `review_activity_registration` | `p_registration_id`, `p_status` |
 | `review_event_registration` | `p_registration_id`, `p_status` |
 | `review_membership_request` | `p_request_id`, `p_status` |
-| `set_member_membership_status` | called with a membership status payload; verify exact keys in source before changing signature |
+| `set_member_membership_status` | `p_profile_id`, `p_status` |
 | `review_organizer_request` | `p_request_id`, `p_status` |
 | `register_for_event` | `p_event_id` |
 | `cancel_event_registration` | `p_event_id` |
