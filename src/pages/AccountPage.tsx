@@ -42,9 +42,6 @@ import {
   AdminContactSubmission,
   ClubResponsibility,
   ResponsibilityAssignment,
-  ClubCommittee,
-  CommitteeMemberAssignment,
-  CommitteeApplication,
   ActivityCertificateData,
   PendingActivityReview,
   PendingNewsReview,
@@ -168,13 +165,6 @@ interface AccountPageProps {
   contactSubmissions: AdminContactSubmission[];
   responsibilities: ClubResponsibility[];
   responsibilityAssignments: ResponsibilityAssignment[];
-  committees: ClubCommittee[];
-  committeeMembers: CommitteeMemberAssignment[];
-  committeeApplications: CommitteeApplication[];
-  myCommitteeApplications: CommitteeApplication[];
-  myCommitteeIds: string[];
-  onRequestCommitteeMembership: (committeeId: string, motivation: string) => Promise<void>;
-  onReviewCommitteeApplication: (id: string, status: 'approved' | 'rejected') => Promise<void>;
   pendingActivities: PendingActivityReview[];
   pendingNews: PendingNewsReview[];
   myNewsSubmissions: { id: string; title: string; status: string; createdAt: string; reviewNotes: string }[];
@@ -193,7 +183,7 @@ interface AccountPageProps {
   userId?: string;
   userPermissions?: string[];
   userFullName?: string;
-  memberProfile?: { fullName: string; phone: string; avatarUrl: string; membershipNumber: string; createdAt: string; committeeName: string; committeeRole: string };
+  memberProfile?: { fullName: string; phone: string; avatarUrl: string; membershipNumber: string; createdAt: string };
   onUpdateMyAvatar: (file: File) => Promise<string>;
   onUpdateMyProfile: (values: { fullName: string; phone: string }) => Promise<void>;
   onUpdateMyEmail: (email: string) => Promise<void>;
@@ -217,10 +207,6 @@ interface AccountPageProps {
   onUpdateContactStatus: (id: string, status: 'new' | 'in_progress' | 'resolved') => Promise<boolean>;
   onAssignResponsibility: (profileId: string, responsibilityId: string) => Promise<void>;
   onEndResponsibilityAssignment: (assignmentId: string) => Promise<void>;
-  onCreateCommittee: (name: string, description: string) => Promise<void>;
-  onUpdateCommittee: (id: string, values: { name: string; description: string; isActive: boolean }) => Promise<void>;
-  onAddCommitteeMember: (committeeId: string, profileId: string, role: string) => Promise<void>;
-  onRemoveCommitteeMember: (assignmentId: string) => Promise<void>;
   onCreateEvent: (draft: { title: string; description: string; category: string; location: string; startsAt: string; endsAt?: string; capacity: number; ageGroup?: string; supervisor?: string; imageFile?: File }) => void | Promise<void>;
   onUpdateEvent: (id: string, draft: { title: string; description: string; category: string; location: string; startsAt: string; endsAt?: string; capacity: number; ageGroup?: string; supervisor?: string; imageFile?: File }) => void | Promise<void>;
   onUpdateEventStatus: (id: string, status: 'published' | 'cancelled' | 'completed' | 'draft') => Promise<boolean>;
@@ -304,13 +290,6 @@ export const AccountPage: React.FC<AccountPageProps> = ({
   contactSubmissions,
   responsibilities,
   responsibilityAssignments,
-  committees,
-  committeeMembers,
-  committeeApplications,
-  myCommitteeApplications,
-  myCommitteeIds,
-  onRequestCommitteeMembership,
-  onReviewCommitteeApplication,
   pendingActivities,
   pendingNews,
   myNewsSubmissions,
@@ -353,10 +332,6 @@ export const AccountPage: React.FC<AccountPageProps> = ({
   onUpdateContactStatus,
   onAssignResponsibility,
   onEndResponsibilityAssignment,
-  onCreateCommittee,
-  onUpdateCommittee,
-  onAddCommitteeMember,
-  onRemoveCommitteeMember,
   onCreateEvent,
   onUpdateEvent,
   onUpdateEventStatus,
@@ -525,14 +500,6 @@ export const AccountPage: React.FC<AccountPageProps> = ({
   const [selectedResponsibilityProfile, setSelectedResponsibilityProfile] = useState('');
   const [selectedResponsibilityId, setSelectedResponsibilityId] = useState('');
   const [savingResponsibility, setSavingResponsibility] = useState(false);
-  const [committeeName, setCommitteeName] = useState('');
-  const [committeeDescription, setCommitteeDescription] = useState('');
-  const [committeeProfileId, setCommitteeProfileId] = useState('');
-  const [committeeId, setCommitteeId] = useState('');
-  const [committeeRole, setCommitteeRole] = useState<'member' | 'head'>('member');
-  const [committeeMotivation, setCommitteeMotivation] = useState<Record<string, string>>({});
-  const [committeeSubmittingId, setCommitteeSubmittingId] = useState('');
-  const [savingCommittee, setSavingCommittee] = useState(false);
   const [signOutBusy, setSignOutBusy] = useState(false);
 
   useEffect(() => {
@@ -605,7 +572,6 @@ export const AccountPage: React.FC<AccountPageProps> = ({
           { id: 'activities', ar: 'الأنشطة', en: 'My Activities', icon: Calendar },
           { id: 'requests', ar: 'تسجيلاتي في الأنشطة والفعاليات', en: 'My Activity & Event Registrations', icon: ClipboardList },
           { id: 'news', ar: 'الإعلانات والأخبار', en: 'Announcements', icon: Megaphone },
-          { id: 'committees', ar: 'اللجان', en: 'Committees', icon: Users },
         ]
       : activeRole === 'supervisor'
         ? [
@@ -619,7 +585,6 @@ export const AccountPage: React.FC<AccountPageProps> = ({
             ] : []),
             ...(canManageGovernance ? [{ id: 'organizers', ar: 'طلبات منظمي الأنشطة', en: 'Organizer Applications', icon: UserCheck }] : []),
             ...(canAccessContentDashboard ? [{ id: 'news', ar: 'المحتوى والأخبار', en: 'Content & News', icon: Megaphone }] : []),
-            { id: 'committees', ar: 'اللجان', en: 'Committees', icon: Users },
           ]
         : [
             { id: 'overview', ar: 'لوحة التحكم', en: 'Admin Console', icon: LayoutDashboard },
@@ -635,7 +600,6 @@ export const AccountPage: React.FC<AccountPageProps> = ({
             { id: 'events', ar: 'إدارة الفعاليات', en: 'Manage Events', icon: Calendar },
             { id: 'requests', ar: 'طلبات التسجيل', en: 'Registration Requests', icon: ClipboardList },
             { id: 'news', ar: 'الأخبار والإعلانات', en: 'News & Announcements', icon: Megaphone },
-            { id: 'committees', ar: 'إدارة اللجان', en: 'Committees', icon: Users },
             { id: 'permissions', ar: 'الصلاحيات', en: 'Permissions', icon: Shield },
             { id: 'homepage', ar: 'تحرير الصفحة الرئيسية', en: 'Edit Homepage', icon: Home },
             { id: 'about', ar: 'تحرير صفحة عن النادي', en: 'Edit About Page', icon: FileText },
@@ -648,7 +612,7 @@ export const AccountPage: React.FC<AccountPageProps> = ({
     (userEmail ? members.find((m) => m.email.toLowerCase() === userEmail.toLowerCase()) : undefined)
     || ((memberProfile?.fullName || activeRole === 'admin') ? {
       id: 'current-user', name: { ar: memberProfile?.fullName || (isAr ? 'مدير النادي' : 'Club Director'), en: memberProfile?.fullName || 'Club Director' }, email: userEmail,
-      role: activeRole, committee: { ar: memberProfile?.committeeName || 'لم تُسند لجنة بعد', en: memberProfile?.committeeName || 'No committee assigned' },
+      role: activeRole,
       joinedDate: memberProfile?.createdAt ? new Date(memberProfile.createdAt).toLocaleDateString(isAr ? 'ar-DZ' : 'en-GB') : new Date().toLocaleDateString(isAr ? 'ar-DZ' : 'en-GB'),
       membershipNumber: memberProfile?.membershipNumber || (activeRole === 'admin' ? 'مدير النادي' : undefined), status: 'active' as const, gender: 'male' as const,
       phone: memberProfile?.phone || '', avatarDataUrl: memberProfile?.avatarUrl || undefined,
@@ -1967,70 +1931,6 @@ export const AccountPage: React.FC<AccountPageProps> = ({
             </div>
           )}
 
-          {sidebarTab === 'committees' && activeRole !== 'admin' && (
-            <div className="rounded-2xl erth-glass erth-generative-surface p-6 space-y-5">
-              <div>
-                <h3 className="font-display font-bold text-lg text-[#073568] dark:text-white">{isAr ? 'طلبات الانضمام إلى اللجان' : 'Committee Applications'}</h3>
-                <p className="text-xs text-slate-500 dark:text-sky-100/70 mt-1">{isAr ? 'يمكن للعضو المعتمد اختيار لجنة وإرسال دوافعه. تصبح العضوية فعالة بعد موافقة الإدارة.' : 'Approved members may apply to a committee. Membership becomes active only after management approval.'}</p>
-              </div>
-              {committees.filter((item) => item.isActive).length === 0 ? (
-                <p className="py-8 text-center text-sm text-slate-500">{isAr ? 'لا توجد لجان متاحة حالياً.' : 'No committees are currently accepting applications.'}</p>
-              ) : committees.filter((item) => item.isActive).map((committee) => {
-                const application = myCommitteeApplications.find((item) => item.committeeId === committee.id);
-                const isCommitteeMember = myCommitteeIds.includes(committee.id);
-                const motivation = committeeMotivation[committee.id] || '';
-                return <article key={committee.id} className="rounded-xl erth-glass-subtle p-4 space-y-3">
-                  <div className="flex flex-wrap items-start justify-between gap-2"><div><h4 className="font-bold text-[#073568] dark:text-white">{committee.name}</h4><p className="text-xs text-slate-500 mt-1">{committee.description || (isAr ? 'لجنة من لجان نادي إرث' : 'An ERTH Club committee')}</p></div>
-                    {application && <span className={`text-xs font-bold ${application.status === 'pending' ? 'text-amber-600' : application.status === 'approved' ? 'text-emerald-600' : 'text-rose-600'}`}>{application.status === 'pending' ? (isAr ? 'قيد المراجعة' : 'Pending') : application.status === 'approved' ? (isAr ? 'تم القبول' : 'Approved') : (isAr ? 'مرفوض' : 'Rejected')}</span>}
-                  </div>
-                  {isCommitteeMember || application?.status === 'approved' ? <p className="text-sm text-emerald-700 dark:text-emerald-300">{isAr ? 'أنت عضو في هذه اللجنة.' : 'You are a member of this committee.'}</p> : application?.status === 'pending' ? <p className="text-sm text-slate-600 dark:text-sky-100/80">{isAr ? 'تم استلام طلبك، وهو بانتظار قرار الإدارة.' : 'Your application has been received and is awaiting management review.'}</p> : <>
-                    {application?.adminNotes && <p className="text-xs text-rose-600 dark:text-rose-300">{application.adminNotes}</p>}
-                    <label className="block text-xs font-bold">{isAr ? 'لماذا ترغب في الانضمام إلى هذه اللجنة؟' : 'Why would you like to join this committee?'}
-                      <textarea value={motivation} onChange={(e) => setCommitteeMotivation((current) => ({ ...current, [committee.id]: e.target.value }))} rows={3} maxLength={2000} className="mt-2 w-full rounded-xl border border-sky-900/15 dark:border-sky-300/20 bg-white/80 dark:bg-[#031934]/60 p-3 text-sm" placeholder={isAr ? 'اكتب دوافعك وخبراتك ومساهمتك المقترحة...' : 'Describe your motivation, experience and intended contribution...'} />
-                    </label>
-                    <div className="flex justify-between items-center gap-3"><span className="text-xs text-slate-500">{motivation.trim().length}/2000</span><button type="button" disabled={committeeSubmittingId === committee.id || motivation.trim().length < 20} onClick={async () => { setCommitteeSubmittingId(committee.id); try { await onRequestCommitteeMembership(committee.id, motivation); setCommitteeMotivation((current) => ({ ...current, [committee.id]: '' })); showFeedback(isAr ? 'تم إرسال طلب الانضمام إلى اللجنة.' : 'Committee application submitted.'); } catch (error) { window.alert(error instanceof Error ? error.message : String(error)); } finally { setCommitteeSubmittingId(''); } }} className="px-4 py-2 rounded-lg erth-btn-vibrant text-xs font-bold disabled:opacity-50">{committeeSubmittingId === committee.id ? (isAr ? 'جارٍ الإرسال…' : 'Submitting…') : (isAr ? 'إرسال طلب الانضمام' : 'Apply to committee')}</button></div>
-                  </>}
-                </article>;
-              })}
-            </div>
-          )}
-
-          {sidebarTab === 'committees' && activeRole === 'admin' && (
-            <div className="rounded-2xl erth-glass erth-generative-surface p-6 space-y-6">
-              <div>
-                <h3 className="font-display font-bold text-lg text-[#073568] dark:text-white">{isAr ? 'إدارة اللجان' : 'Committee Management'}</h3>
-                <p className="text-xs text-slate-500 dark:text-sky-100/70 mt-1">{isAr ? 'إنشاء اللجان وتحديثها وإدارة أعضائها. جميع التغييرات تخضع لصلاحيات قاعدة البيانات.' : 'Create committees and manage their members. Database policies authorize every change.'}</p>
-              </div>
-              {committeeApplications.some((item) => item.status === 'pending') && <div className="rounded-xl border border-amber-500/25 p-4 space-y-3">
-                <div className="font-bold text-sm text-[#073568] dark:text-white">{isAr ? 'طلبات الانضمام المعلقة' : 'Pending committee applications'} <span className="text-amber-600">({committeeApplications.filter((item) => item.status === 'pending').length})</span></div>
-                {committeeApplications.filter((item) => item.status === 'pending').map((application) => <article key={application.id} className="rounded-lg erth-glass-subtle p-3">
-                  <div className="flex flex-wrap justify-between gap-2"><div className="font-bold text-sm">{application.fullName} · {application.committeeName}</div><span className="text-xs text-slate-500">{new Date(application.createdAt).toLocaleDateString(isAr ? 'ar-DZ' : 'en-GB')}</span></div>
-                  <p className="text-sm text-slate-600 dark:text-sky-100/80 mt-2 whitespace-pre-wrap">{application.motivation}</p>
-                  <div className="flex gap-2 mt-3"><button type="button" onClick={async () => { try { await onReviewCommitteeApplication(application.id, 'approved'); showFeedback(isAr ? 'تم قبول طلب اللجنة وإضافة العضو.' : 'Committee application approved and member added.'); } catch (error) { window.alert(error instanceof Error ? error.message : String(error)); } }} className="px-3 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold">{isAr ? 'قبول الطلب' : 'Approve'}</button><button type="button" onClick={async () => { try { await onReviewCommitteeApplication(application.id, 'rejected'); showFeedback(isAr ? 'تم رفض طلب اللجنة.' : 'Committee application rejected.'); } catch (error) { window.alert(error instanceof Error ? error.message : String(error)); } }} className="px-3 py-2 rounded-lg bg-slate-600 text-white text-xs font-bold">{isAr ? 'رفض' : 'Reject'}</button></div>
-                </article>)}
-              </div>}
-              <form className="grid grid-cols-1 md:grid-cols-2 gap-3" onSubmit={async (e) => { e.preventDefault(); if (!committeeName.trim()) return; setSavingCommittee(true); try { await onCreateCommittee(committeeName, committeeDescription); setCommitteeName(''); setCommitteeDescription(''); showFeedback(isAr ? 'تم إنشاء اللجنة.' : 'Committee created.'); } catch (error) { window.alert(error instanceof Error ? error.message : String(error)); } finally { setSavingCommittee(false); } }}>
-                <label className="text-xs font-bold">{isAr ? 'اسم اللجنة' : 'Committee name'}<input required value={committeeName} onChange={(e) => setCommitteeName(e.target.value)} className="mt-1 w-full h-11 px-3 rounded-xl border border-[#073568]/15 dark:border-sky-300/25 bg-white/80 dark:bg-[#031934]/60 text-sm" /></label>
-                <label className="text-xs font-bold">{isAr ? 'الوصف' : 'Description'}<input value={committeeDescription} onChange={(e) => setCommitteeDescription(e.target.value)} className="mt-1 w-full h-11 px-3 rounded-xl border border-[#073568]/15 dark:border-sky-300/25 bg-white/80 dark:bg-[#031934]/60 text-sm" /></label>
-                <div className="md:col-span-2"><button disabled={savingCommittee || !committeeName.trim()} className="h-10 px-5 rounded-xl erth-btn-vibrant text-xs font-bold disabled:opacity-50">{savingCommittee ? (isAr ? 'جارٍ الحفظ…' : 'Saving…') : (isAr ? 'إنشاء لجنة' : 'Create committee')}</button></div>
-              </form>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end border-t border-sky-900/10 dark:border-sky-300/20 pt-5">
-                <label className="text-xs font-bold">{isAr ? 'اللجنة' : 'Committee'}<select value={committeeId} onChange={(e) => setCommitteeId(e.target.value)} className="mt-1 w-full h-11 px-3 rounded-xl border border-[#073568]/15 dark:border-sky-300/25 bg-white/80 dark:bg-[#031934]/60 text-sm"><option value="">{isAr ? 'اختر اللجنة' : 'Select committee'}</option>{committees.filter((c) => c.isActive).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-                <label className="text-xs font-bold">{isAr ? 'العضو المعتمد' : 'Approved member'}<select value={committeeProfileId} onChange={(e) => setCommitteeProfileId(e.target.value)} className="mt-1 w-full h-11 px-3 rounded-xl border border-[#073568]/15 dark:border-sky-300/25 bg-white/80 dark:bg-[#031934]/60 text-sm"><option value="">{isAr ? 'اختر العضو' : 'Select member'}</option>{members.map((m) => <option key={m.id} value={m.id}>{m.name.ar || m.email}</option>)}</select></label>
-                <label className="text-xs font-bold">{isAr ? 'صفة العضو' : 'Committee role'}<select value={committeeRole} onChange={(e) => setCommitteeRole(e.target.value as 'member' | 'head')} className="mt-1 w-full h-11 px-3 rounded-xl border border-[#073568]/15 dark:border-sky-300/25 bg-white/80 dark:bg-[#031934]/60 text-sm"><option value="member">{isAr ? 'عضو' : 'Member'}</option><option value="head">{isAr ? 'رئيس اللجنة' : 'Committee head'}</option></select></label>
-                <div className="md:col-span-3"><button type="button" disabled={!committeeId || !committeeProfileId || savingCommittee} onClick={async () => { setSavingCommittee(true); try { await onAddCommitteeMember(committeeId, committeeProfileId, committeeRole); setCommitteeProfileId(''); showFeedback(isAr ? 'تمت إضافة العضو إلى اللجنة.' : 'Member added to committee.'); } catch (error) { window.alert(error instanceof Error ? error.message : String(error)); } finally { setSavingCommittee(false); } }} className="h-10 px-5 rounded-xl erth-btn-vibrant text-xs font-bold disabled:opacity-50">{isAr ? 'إضافة عضو للجنة' : 'Add member'}</button></div>
-              </div>
-              <div className="space-y-3">
-                {committees.length === 0 && <p className="text-sm text-slate-500 text-center py-5">{isAr ? 'لا توجد لجان مسجلة بعد. أنشئ أول لجنة من النموذج أعلاه.' : 'No committees yet. Create the first one above.'}</p>}
-                {committees.map((committee) => <div key={committee.id} className="rounded-xl border border-sky-900/10 dark:border-sky-300/20 p-4 space-y-3">
-                  <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="font-bold text-[#073568] dark:text-white">{committee.name} <span className="text-xs font-normal text-slate-500">· {committee.activeMemberCount} {isAr ? 'أعضاء' : 'members'}</span></div><p className="text-xs text-slate-500 mt-1">{committee.description || '—'}</p></div><button type="button" onClick={async () => { const next = !committee.isActive; try { await onUpdateCommittee(committee.id, { name: committee.name, description: committee.description || '', isActive: next }); showFeedback(isAr ? 'تم تحديث حالة اللجنة.' : 'Committee status updated.'); } catch (error) { window.alert(error instanceof Error ? error.message : String(error)); } }} className="px-3 py-2 rounded-lg border border-sky-900/20 dark:border-sky-300/20 text-xs font-bold">{committee.isActive ? (isAr ? 'تعطيل اللجنة' : 'Deactivate') : (isAr ? 'تفعيل اللجنة' : 'Activate')}</button></div>
-                  {committeeMembers.filter((m) => m.committeeId === committee.id).map((m) => <div key={m.id} className="flex items-center justify-between gap-3 border-t border-sky-900/10 dark:border-sky-300/15 pt-2"><div className="text-sm"><span className="font-semibold">{m.profileName}</span><span className="text-xs text-slate-500"> · {m.role}</span></div><button type="button" onClick={async () => { if (!window.confirm(isAr ? 'هل تريد إنهاء عضوية هذا العضو في اللجنة؟' : 'End this committee membership?')) return; try { await onRemoveCommitteeMember(m.id); showFeedback(isAr ? 'تم إنهاء عضوية اللجنة مع حفظ السجل.' : 'Committee membership ended and retained.'); } catch (error) { window.alert(error instanceof Error ? error.message : String(error)); } }} className="text-xs text-rose-600 dark:text-rose-300 font-bold">{isAr ? 'إزالة من اللجنة' : 'Remove'}</button></div>)}
-                </div>)}
-              </div>
-              <p className="text-xs text-slate-500 dark:text-sky-100/65">{isAr ? 'لا يؤدي تعطيل اللجنة إلى حذفها أو حذف سجل أعضائها. إنهاء العضوية يحفظ تاريخها في قاعدة البيانات.' : 'Deactivating a committee does not delete it or its membership history. Ending membership preserves its record.'}</p>
-            </div>
-          )}
-
           {sidebarTab === 'permissions' && activeRole === 'admin' && (
             <div className="rounded-2xl erth-glass erth-generative-surface p-6 space-y-5">
               <div>
@@ -2104,14 +2004,13 @@ export const AccountPage: React.FC<AccountPageProps> = ({
                     <thead>
                       <tr className="border-b border-sky-900/10 dark:border-sky-300/18 text-xs text-slate-500 dark:text-sky-200/75">
                         <th className="py-2.5 px-3 text-start">{isAr ? 'الاسم' : 'Name'}</th>
-                        <th className="py-2.5 px-3 text-start">{isAr ? 'اللجنة' : 'Committee'}</th>
                         <th className="py-2.5 px-3 text-start">{isAr ? 'الدور' : 'Role'}</th>
                         <th className="py-2.5 px-3 text-start">{isAr ? 'تاريخ الانضمام' : 'Joined'}</th>
                         {activeRole === 'admin' && <th className="py-2.5 px-3 text-start">{isAr ? 'حالة العضوية' : 'Membership'}</th>}
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-sky-900/10 dark:divide-sky-300/18">
-                      {filteredMembers.length === 0 ? <tr><td colSpan={activeRole === 'admin' ? 5 : 4} className="py-10 text-center text-sm text-slate-500">{isAr ? 'لا توجد نتائج تطابق البحث أو التصفية.' : 'No members match this search or filter.'}</td></tr> : filteredMembers.map((m, idx) => (
+                      {filteredMembers.length === 0 ? <tr><td colSpan={activeRole === 'admin' ? 4 : 3} className="py-10 text-center text-sm text-slate-500">{isAr ? 'لا توجد نتائج تطابق البحث أو التصفية.' : 'No members match this search or filter.'}</td></tr> : filteredMembers.map((m, idx) => (
                         <tr key={m.id}>
                           <td className="py-3 px-3 flex items-center gap-2.5">
                             <AvatarIllustration
@@ -2126,9 +2025,6 @@ export const AccountPage: React.FC<AccountPageProps> = ({
                               </div>
                               <div className="text-xs text-slate-500 dark:text-sky-100/65 font-mono">{m.email}</div>
                             </div>
-                          </td>
-                          <td className="py-3 px-3 text-slate-600 dark:text-sky-50/85">
-                            {isAr ? m.committee.ar : m.committee.en}
                           </td>
                           <td className="py-3 px-3 font-semibold text-[#f97316] dark:text-[#fb923c]">
                             {m.role === 'admin'
