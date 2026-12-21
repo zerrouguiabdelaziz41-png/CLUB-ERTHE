@@ -26,9 +26,6 @@ import {
   AdminContactSubmission,
   ClubResponsibility,
   ResponsibilityAssignment,
-  ClubCommittee,
-  CommitteeMemberAssignment,
-  CommitteeApplication,
   ActivityCertificateData,
   PendingActivityReview,
   PendingNewsReview,
@@ -77,7 +74,7 @@ export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [contentLoadError, setContentLoadError] = useState(false);
   const [userEmail, setUserEmail] = useState<string>('');
-  const [authProfile, setAuthProfile] = useState<{ id: string; full_name: string; phone: string | null; avatar_url: string | null; membership_number: string | null; created_at: string; committee_name: string | null; committee_role: string | null; membership_approved_at: string | null } | null>(null);
+  const [authProfile, setAuthProfile] = useState<{ id: string; full_name: string; phone: string | null; avatar_url: string | null; membership_number: string | null; created_at: string; membership_approved_at: string | null } | null>(null);
   const authLoadVersion = useRef(0);
   const verifiedAuthUserId = useRef<string | null>(null);
   const contentLoadVersion = useRef(0);
@@ -115,18 +112,15 @@ export default function App() {
     // update the UI; this prevents a slow previous account request overriding a new login.
     let profileResult: any;
     let assignmentResult: any;
-    let committeeResult: any;
     let approvedRequestResult: any;
     try {
-      [profileResult, assignmentResult, committeeResult, approvedRequestResult] = await Promise.all([
+      [profileResult, assignmentResult, approvedRequestResult] = await Promise.all([
         supabase.from('profiles').select('id, full_name, phone, avatar_url, membership_status, membership_number, created_at').eq('id', user.id).single(),
         supabase.from('profile_responsibilities').select('responsibilities(code,is_active,permissions)').eq('profile_id', user.id).or(`ends_at.is.null,ends_at.gt.${new Date().toISOString()}`).eq('responsibilities.is_active', true),
-        supabase.from('committee_members').select('committee_role,committees(name)').eq('profile_id', user.id).is('left_at', null).order('joined_at', { ascending: false }).limit(1).maybeSingle(),
         supabase.from('membership_requests').select('reviewed_at').eq('profile_id', user.id).eq('status', 'approved').order('reviewed_at', { ascending: false }).limit(1).maybeSingle(),
       ]);
       if (profileResult.error) throw profileResult.error;
       if (assignmentResult.error) throw assignmentResult.error;
-      if (committeeResult.error) throw committeeResult.error;
       if (approvedRequestResult.error) throw approvedRequestResult.error;
     } catch (error) {
       if (version !== authLoadVersion.current) return;
@@ -144,7 +138,6 @@ export default function App() {
       throw error;
     }
     if (assignmentResult.error) throw assignmentResult.error;
-    if (committeeResult.error) throw committeeResult.error;
     if (approvedRequestResult.error) throw approvedRequestResult.error;
     if (version !== authLoadVersion.current) return;
     const activeAssignments = (assignmentResult.data ?? []).filter((item: any) => item.responsibilities?.is_active);
@@ -166,11 +159,11 @@ export default function App() {
     setCanManageGovernance(activePermissions.includes('manage_governance'));
     setCanRequestOrganizer(profileResult.data.membership_status === 'approved' && !codes.includes('activity_organizer') && !codes.includes('club_director'));
     verifiedAuthUserId.current = user.id;
-    setAuthProfile({ ...profileResult.data, committee_name: (committeeResult.data as any)?.committees?.name || null, committee_role: (committeeResult.data as any)?.committee_role || null, membership_approved_at: approvedRequestResult.data?.reviewed_at || null });
+    setAuthProfile({ ...profileResult.data, membership_approved_at: approvedRequestResult.data?.reviewed_at || null });
     setUserEmail(user.email ?? '');
     setIsAuthenticated(true);
     if (codes.includes('club_director')) setActiveRole('admin');
-    else if (codes.includes('admin_member') || codes.includes('committee_head') || codes.includes('activity_organizer')) setActiveRole('supervisor');
+    else if (codes.includes('admin_member') || codes.includes('activity_organizer')) setActiveRole('supervisor');
     else setActiveRole('member');
   }, []);
 
@@ -208,7 +201,7 @@ export default function App() {
     await loadAuthenticatedProfile(data.session);
   };
 
-  const handleSignUp = async (fullName: string, phone: string, email: string, interests: string[], password: string, age?: string, bio?: string, committee?: string) => {
+  const handleSignUp = async (fullName: string, phone: string, email: string, interests: string[], password: string, age?: string, bio?: string) => {
     // Normalize common Algerian formats to the local 0XXXXXXXXX form before
     // the auth trigger writes the profile. The database unique index remains
     // the final authority and is intentionally not bypassed.
@@ -223,7 +216,7 @@ export default function App() {
     const { data, error } = await supabase.auth.signUp({
       email: email.trim().toLowerCase(),
       password,
-      options: { data: { full_name: fullName.trim(), phone: normalizedPhone, interests, applicant_committee: committee?.trim() || null, applicant_age: age || null, applicant_bio: bio?.trim() || null, motivation: bio?.trim() || 'أرغب في الانضمام إلى نادي إرث والمساهمة في أنشطته.' } },
+      options: { data: { full_name: fullName.trim(), phone: normalizedPhone, interests, applicant_age: age || null, applicant_bio: bio?.trim() || null, motivation: bio?.trim() || 'أرغب في الانضمام إلى نادي إرث والمساهمة في أنشطته.' } },
     });
     if (error) {
       const details = `${error.message || ''} ${(error as any).code || ''} ${(error as any).status || ''}`.toLowerCase();
@@ -275,11 +268,6 @@ export default function App() {
   const [managedEvents, setManagedEvents] = useState<ClubEvent[]>([]);
   const [responsibilities, setResponsibilities] = useState<ClubResponsibility[]>([]);
   const [responsibilityAssignments, setResponsibilityAssignments] = useState<ResponsibilityAssignment[]>([]);
-  const [committees, setCommittees] = useState<ClubCommittee[]>([]);
-  const [committeeMembers, setCommitteeMembers] = useState<CommitteeMemberAssignment[]>([]);
-  const [committeeApplications, setCommitteeApplications] = useState<CommitteeApplication[]>([]);
-  const [myCommitteeApplications, setMyCommitteeApplications] = useState<CommitteeApplication[]>([]);
-  const [myCommitteeIds, setMyCommitteeIds] = useState<string[]>([]);
   const [pendingActivities, setPendingActivities] = useState<PendingActivityReview[]>([]);
   const [pendingNews, setPendingNews] = useState<PendingNewsReview[]>([]);
   const [myNewsSubmissions, setMyNewsSubmissions] = useState<{ id: string; title: string; status: string; createdAt: string; reviewNotes: string }[]>([]);
@@ -336,38 +324,30 @@ export default function App() {
         setManagedEvents(staffData.events);
         setResponsibilities(staffData.responsibilities);
         setResponsibilityAssignments(staffData.responsibilityAssignments);
-        setCommittees(staffData.committees);
-        setCommitteeMembers(staffData.committeeMembers);
-        setCommitteeApplications(staffData.committeeApplications);
         setPendingActivities(staffData.pendingActivities);
         setManagedActivities(staffData.managedActivities);
         setPendingNews(staffData.pendingNews);
       } else {
         setRequests([]); setEventRequests([]); setMembers([]); setMembershipApplications([]); setOrganizerApplications([]); setContactSubmissions([]);
         setManagedEvents([]); setManagedActivities([]); setResponsibilities([]); setResponsibilityAssignments([]);
-        setCommittees([]); setCommitteeMembers([]); setCommitteeApplications([]); setPendingActivities([]); setPendingNews([]); setMyNewsSubmissions([]);
+setPendingActivities([]); setPendingNews([]); setMyNewsSubmissions([]);
       }
       if (signedIn) {
         const ownNews = await clubRepository.loadMyNewsSubmissions();
         if (version !== contentLoadVersion.current) return;
         setMyNewsSubmissions(ownNews);
-        const [registrations, organizerApplication, ownCommitteeApplications, ownCommitteeIds] = await Promise.all([
+        const [registrations, organizerApplication] = await Promise.all([
           clubRepository.loadMyRegistrations(),
           clubRepository.loadMyOrganizerApplication(),
-          clubRepository.loadMyCommitteeApplications(),
-          clubRepository.loadMyCommitteeMemberships(),
         ]);
         if (version !== contentLoadVersion.current) return;
         setMyOrganizerApplication(organizerApplication);
-        setMyCommitteeApplications(ownCommitteeApplications);
-        setMyCommitteeIds(ownCommitteeIds);
-        if (role === 'member') setCommittees(await clubRepository.loadAvailableCommittees());
         setEnrolledActivityIds(registrations.activityIds);
         setRegisteredEventIds(registrations.eventIds);
         setMyEventRegistrations(registrations.eventRegistrations);
         if (role === 'member') setRequests(registrations.requests);
       } else {
-        setEnrolledActivityIds([]); setRegisteredEventIds([]); setMyEventRegistrations([]); setMyOrganizerApplication(null); setMyCommitteeApplications([]); setMyCommitteeIds([]);
+        setEnrolledActivityIds([]); setRegisteredEventIds([]); setMyEventRegistrations([]); setMyOrganizerApplication(null);
       }
       if (version === contentLoadVersion.current) setContentLoadError(false);
     } catch (error) {
@@ -627,39 +607,6 @@ export default function App() {
     const refreshed = await clubRepository.loadGovernance();
     setResponsibilities(refreshed.responsibilities);
     setResponsibilityAssignments(refreshed.responsibilityAssignments);
-    setCommittees(refreshed.committees);
-    setCommitteeMembers(refreshed.committeeMembers);
-  };
-
-  const handleCreateCommittee = async (name: string, description: string) => {
-    await clubRepository.createCommittee(name, description);
-    await refreshGovernanceData();
-  };
-
-  const handleUpdateCommittee = async (id: string, values: { name: string; description: string; isActive: boolean }) => {
-    await clubRepository.updateCommittee(id, values);
-    await refreshGovernanceData();
-  };
-
-  const handleAddCommitteeMember = async (committeeId: string, profileId: string, role: string) => {
-    await clubRepository.addCommitteeMember(committeeId, profileId, role);
-    await refreshGovernanceData();
-  };
-
-  const handleRemoveCommitteeMember = async (assignmentId: string) => {
-    await clubRepository.removeCommitteeMember(assignmentId);
-    await refreshGovernanceData();
-  };
-
-  const handleRequestCommitteeMembership = async (committeeId: string, motivation: string) => {
-    await clubRepository.requestCommitteeMembership(committeeId, motivation);
-    setMyCommitteeApplications(await clubRepository.loadMyCommitteeApplications());
-  };
-
-  const handleReviewCommitteeApplication = async (id: string, status: 'approved' | 'rejected') => {
-    await clubRepository.reviewCommitteeApplication(id, status);
-    setCommitteeApplications((current) => current.map((item) => item.id === id ? { ...item, status } : item));
-    await refreshGovernanceData();
   };
 
   const handleAssignResponsibility = async (profileId: string, responsibilityId: string) => {
@@ -936,13 +883,6 @@ export default function App() {
             contactSubmissions={contactSubmissions}
             responsibilities={responsibilities}
             responsibilityAssignments={responsibilityAssignments}
-            committees={committees}
-            committeeMembers={committeeMembers}
-            committeeApplications={committeeApplications}
-            myCommitteeApplications={myCommitteeApplications}
-            myCommitteeIds={myCommitteeIds}
-            onRequestCommitteeMembership={handleRequestCommitteeMembership}
-            onReviewCommitteeApplication={handleReviewCommitteeApplication}
             pendingActivities={pendingActivities}
             pendingNews={pendingNews}
             myNewsSubmissions={myNewsSubmissions}
@@ -961,7 +901,7 @@ export default function App() {
             userId={authProfile?.id || ''}
             userPermissions={userPermissions}
             userFullName={authProfile?.full_name || ''}
-            memberProfile={authProfile ? { fullName: authProfile.full_name, phone: authProfile.phone || '', avatarUrl: authProfile.avatar_url || '', membershipNumber: authProfile.membership_number || '', createdAt: authProfile.membership_approved_at || authProfile.created_at, committeeName: authProfile.committee_name || '', committeeRole: authProfile.committee_role || '' } : undefined}
+            memberProfile={authProfile ? { fullName: authProfile.full_name, phone: authProfile.phone || '', avatarUrl: authProfile.avatar_url || '', membershipNumber: authProfile.membership_number || '', createdAt: authProfile.membership_approved_at || authProfile.created_at, } : undefined}
             onUpdateMyAvatar={handleUpdateMyAvatar}
             onUpdateMyProfile={handleUpdateMyProfile}
             onUpdateMyEmail={handleUpdateMyEmail}
@@ -985,10 +925,6 @@ export default function App() {
             onUpdateContactStatus={handleUpdateContactStatus}
             onAssignResponsibility={handleAssignResponsibility}
             onEndResponsibilityAssignment={handleEndResponsibilityAssignment}
-            onCreateCommittee={handleCreateCommittee}
-            onUpdateCommittee={handleUpdateCommittee}
-            onAddCommitteeMember={handleAddCommitteeMember}
-            onRemoveCommitteeMember={handleRemoveCommitteeMember}
             onCreateEvent={handleCreateEvent}
             onUpdateEvent={handleUpdateEvent}
             onUpdateEventStatus={handleUpdateEventStatus}
