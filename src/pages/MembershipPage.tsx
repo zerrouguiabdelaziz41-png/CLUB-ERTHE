@@ -31,7 +31,7 @@ interface MembershipPageProps {
   language: Language;
   onNavigate: (page: PageId) => void;
   isAuthenticated: boolean;
-  onSignUp: (fullName: string, phone: string, email: string, interests: string[], password: string, age?: string, bio?: string, committee?: string) => Promise<boolean>;
+  onSignUp: (fullName: string, phone: string, email: string, interests: string[], password: string, age?: string, bio?: string) => Promise<boolean>;
 }
 
 const AGE_OPTIONS = Array.from({ length: 28 }, (_, i) => String(18 + i));

@@ -384,10 +384,10 @@ export const clubRepository = {
         .in('membership_status', ['approved', 'suspended'])
         .order('created_at', { ascending: false }),
       supabase.from('membership_requests')
-        .select('profile_id,applicant_email,applicant_age,applicant_gender,applicant_committee,created_at')
+        .select('profile_id,applicant_email,applicant_age,applicant_gender,created_at')
         .order('created_at', { ascending: false }),
       supabase.from('membership_requests')
-        .select('id,profile_id,motivation,status,created_at,applicant_email,applicant_phone,applicant_age,applicant_gender,applicant_committee,profiles:profiles!membership_requests_profile_id_fkey(full_name,phone,avatar_url)')
+        .select('id,profile_id,motivation,status,created_at,applicant_email,applicant_phone,applicant_age,applicant_gender,profiles:profiles!membership_requests_profile_id_fkey(full_name,phone,avatar_url)')
         .order('created_at', { ascending: false }),
       supabase.from('contact_submissions')
         .select('id,profile_id,name,email,subject,message,status,created_at')
