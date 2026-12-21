@@ -126,7 +126,7 @@ export const MembershipPage: React.FC<MembershipPageProps> = ({
     const selectedInterests = chosenCategory ? [chosenCategory.name.ar] : [];
 
     try {
-      await onSignUp(fullName.trim(), phone.trim(), email.trim(), selectedInterests, password, age, bio.trim(), undefined);
+      await onSignUp(fullName.trim(), phone.trim(), email.trim(), selectedInterests, password, age, bio.trim());
       setJoined(true);
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : (isAr ? 'تعذر إرسال الطلب.' : 'Could not submit application.'));

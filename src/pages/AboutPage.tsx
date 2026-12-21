@@ -70,11 +70,11 @@ export const AboutPage: React.FC<AboutPageProps> = ({
         role:
           m.role === 'admin'
             ? { ar: 'إدارة النادي', en: 'Club Administration' }
-            : { ar: `مشرف — ${m.committee.ar}`, en: `Supervisor — ${m.committee.en}` },
+            : { ar: 'مشرف نشاط', en: 'Activity Supervisor' },
         gender: m.gender,
         bio: {
-          ar: m.bio || m.committee.ar,
-          en: m.bio || m.committee.en,
+          ar: m.bio || 'مشرف على أنشطة النادي.',
+          en: m.bio || 'Club activity supervisor.',
         },
       })),
   ];

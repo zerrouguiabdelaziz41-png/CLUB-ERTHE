@@ -507,6 +507,32 @@ export const clubRepository = {
     return { responsibilities, responsibilityAssignments };
   },
 
+  async loadMyRegistrations() {
+    const userId = await getCurrentUserId();
+    const [activities, events] = await Promise.all([
+      supabase.from('activity_registrations')
+        .select('id,activity_id,profile_id,status,registered_at,applicant_name,applicant_phone,applicant_age,applicant_gender,applicant_email,education_stage,interests,notes,activities(title),profiles(full_name,phone,avatar_url)')
+        .eq('profile_id', userId)
+        .neq('status', 'cancelled')
+        .order('registered_at', { ascending: false }),
+      supabase.from('event_registrations')
+        .select('id,event_id,status,registered_at,events(title)')
+        .eq('profile_id', userId)
+        .in('status', ['pending', 'registered', 'attended', 'rejected'])
+        .order('registered_at', { ascending: false }),
+    ]);
+    fail(activities.error); fail(events.error);
+    return {
+      activityIds: [...new Set((activities.data ?? []).filter((row: any) => ['pending', 'waitlisted', 'registered', 'attended'].includes(row.status)).map((row: any) => row.activity_id))] as string[],
+      eventIds: [...new Set((events.data ?? []).filter((row: any) => ['pending', 'registered', 'attended'].includes(row.status)).map((row: any) => row.event_id))] as string[],
+      eventRegistrations: (events.data ?? []).map((row: any): UserEventRegistration => ({
+        id: row.id, eventId: row.event_id, eventTitle: bilingual(row.events?.title || 'فعالية النادي'),
+        registeredAt: row.registered_at, status: row.status,
+      })),
+      requests: (activities.data ?? []).map(mapActivityRegistration),
+    };
+  },
+
   async assignResponsibility(profileId: string, responsibilityId: string) {
     const userId = await getCurrentUserId();
     const [{ data: target, error: targetError }, { data: responsibility, error: responsibilityError }] = await Promise.all([
