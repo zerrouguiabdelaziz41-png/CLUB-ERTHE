@@ -16,6 +16,52 @@ drop table if exists public.committee_applications;
 drop table if exists public.committee_members;
 drop table if exists public.committees;
 
+-- Keep the auth signup trigger compatible after removing applicant_committee.
+-- Preserve general profile interests, age, bio and membership motivation.
+create or replace function private.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_phone text := nullif(btrim(new.raw_user_meta_data ->> 'phone'), '');
+  v_name text := coalesce(
+    nullif(btrim(new.raw_user_meta_data ->> 'full_name'), ''),
+    nullif(btrim(new.raw_user_meta_data ->> 'name'), ''),
+    ''
+  );
+  v_interests text[] := case
+    when jsonb_typeof(new.raw_user_meta_data -> 'interests') = 'array'
+      then coalesce(
+        array(select jsonb_array_elements_text(new.raw_user_meta_data -> 'interests')),
+        '{}'::text[]
+      )
+    else '{}'::text[]
+  end;
+  v_age text := nullif(btrim(new.raw_user_meta_data ->> 'applicant_age'), '');
+  v_bio text := nullif(btrim(new.raw_user_meta_data ->> 'applicant_bio'), '');
+  v_motivation text := coalesce(
+    nullif(btrim(new.raw_user_meta_data ->> 'motivation'), ''),
+    'طلب عضوية تم إنشاؤه عند التسجيل في الموقع.'
+  );
+begin
+  insert into public.profiles (id, full_name, phone, bio, interests, membership_status)
+  values (new.id, v_name, v_phone, v_bio, v_interests, 'pending')
+  on conflict (id) do nothing;
+
+  insert into public.membership_requests (
+    profile_id, motivation, applicant_email, applicant_phone,
+    applicant_age, applicant_bio, status
+  )
+  values (
+    new.id, left(v_motivation, 2000), lower(new.email), v_phone,
+    v_age, v_bio, 'pending'
+  );
+  return new;
+end;
+$function$;
+
 -- This legacy field was only used to store the applicant's selected committee.
 -- General member interests are not removed.
 alter table if exists public.membership_requests
